@@ -519,7 +519,9 @@ void loop() {
                 bool isDir = false;
                 String path = firmwareDir.getNextFileName(&isDir);
                 if (path.isEmpty()) break;
-                if (isDir || !path.endsWith(".bin")) continue;
+                String lowerPath = path;
+                lowerPath.toLowerCase();
+                if (isDir || !lowerPath.endsWith(".bin")) continue;
 
                 String existingLabel = launcherFindAppLabelForSource(path);
                 if (!existingLabel.isEmpty()) continue; // already represented by its installed tile
