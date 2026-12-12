@@ -325,6 +325,11 @@ void setup() {
 #endif
     // Gets the config.conf from SD Card and fill out the settings JSON
     getConfigs();
+#if defined(SIMPLE_FIRMWARE_HUB)
+    // The hub must always be the startup destination; installed apps are launched
+    // only after an explicit selection from the home screen.
+    bootToApp = false;
+#endif
     RAM_LOG("after-getConfigs");
 
     launcherInputLockInit();
@@ -445,13 +450,14 @@ void setup() {
         }
         vTaskDelay(pdMS_TO_TICKS(10)); // time to inputTask
     }
-    // If nothing is done and there's something installed, launch it
+#if !defined(SIMPLE_FIRMWARE_HUB)
+    // Standard Launcher behavior: boot the previously selected application.
     if (launcherBootCurrentApp()) {
         tft->fillScreen(BGCOLOR);
         _setBrightness(0);
-
         return (void)releaseHeapObjectsAndReboot();
     }
+#endif
 
 // If M5 or Enter button is pressed, continue from here
 Launcher:
@@ -485,45 +491,18 @@ void loop() {
     launcherConsolePrintln("Type 'help' for Serial commands.");
     if (!sdcardMounted) index = 1; // if SD card is not present, paint SD square grey and auto select OTA
 
-    const bool tiny = (panelHeight() < 135) || (panelWidth() < 135);
-    std::vector<MenuOptions> menuItems = {
-#if !defined(DISABLE_SDCARD_ICON)
-        {"SD",
-                                         tiny ? "Launch from SDCard" : "Launch from or mng SDCard",
-                                         [=]() { loopSD(false); },
-                                         sdcardMounted},
-#endif
-#ifndef DISABLE_OTA
-        {"OTA", "Online Installer", [=]() { ota_function(); }},
-#endif
-        {"WUI", tiny ? "Start WebUI" : "Start Web User Interface", [=]() { loopOptionsWebUi(); }},
-#if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
-        {"USB",
-                                         tiny ? "SD->USB" : "SD->USB Interface",
-                                         [=]() {
-             if (setupSdCard()) {
-                 MassStorage();
-                 tft->drawPixel(0, 0, 0);
-                 tft->fillScreen(BGCOLOR);
-             } else {
-                 displayError("Insert SD Card");
-             }
-         }, sdcardMounted},
-#endif
-        {tiny ? "PM" : "PMan", "Partition Manager.", [=]() { partList(); }},
-        {"CFG", tiny ? "Change Settings." : "Change Launcher Settings.", [=]() { settings_menu(); }}
-    };
-    if (first_loop) RAM_LOG("first-mainMenu-built");
-
+    // Simple Firmware Hub: installed applications are direct-launch tiles.
+    // Keep the existing SD browser/installer and settings as the only utility entries.
+    std::vector<MenuOptions> menuItems;
     for (const LauncherAppMetadata &app : launcherListInstalledApps()) {
         String appLabel = app.label;
         String appName = app.name.isEmpty() ? app.label : app.name;
-        String appIcon = app.name.substring(0, 5);
+        String appIcon = app.name.isEmpty() ? app.label.substring(0, 5) : app.name.substring(0, 5);
         appIcon.toUpperCase();
         menuItems.push_back(
             {appIcon,
              appName,
-             [appLabel]() { launcherShowAppActions(appLabel.c_str()); },
+             [appLabel]() { launcherBootAppByLabel(appLabel.c_str()); },
              true,
              false,
              0,
@@ -535,19 +514,24 @@ void loop() {
     }
 
     menuItems.push_back(
-        // Add power off option for devices that are not easy to turn off
-        // on e-paper, it keeps the Launcher bootscreen printed
-        {"OFF", "Turn off Device", [=]() { powerOff(); }}
+        {"ADD",
+         sdcardMounted ? "Install firmware from SD card" : "Insert SD card to add firmware",
+         [=]() {
+             if (setupSdCard()) loopSD(false);
+             else displayError("Insert SD Card");
+         },
+         sdcardMounted}
     );
-
+    menuItems.push_back(
+        {"SET", "Launcher settings and recovery", [=]() { settings_menu(); }}
+    );
     opt = menuItems.size(); // number of options in the menu
     update_sd = sdcardMounted;
     while (1) {
         if (redraw) {
             if (update_sd != sdcardMounted) {
                 for (auto o : menuItems) {
-                    if (o.name == "SD") o.active = sdcardMounted;
-                    if (o.name == "USB") o.active = sdcardMounted;
+                    if (o.name == "ADD") o.active = sdcardMounted;
                 }
                 update_sd = sdcardMounted;
             }
