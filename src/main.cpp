@@ -482,22 +482,21 @@ void loop() {
         loggedFirstLoop = true;
     }
     bool redraw = true;
-    bool update_sd;
     int index = 0;
-    int opt = 5; // there are 3 options> 1 list SD files, 2 OTA, 3 USB and 4 Config
+    int opt = 0;
     int pass_by = 0;
     bool first_loop = true;
     getBrightness();
-    launcherConsolePrintln("Type 'help' for Serial commands.");
-    // Start on the first installed firmware (or Add Firmware when none are installed).
+    launcherConsolePrintln("Firmware Hub: tap a firmware to launch or install.");
 
-    // Simple Firmware Hub: installed applications are direct-launch tiles.
-    // Keep the existing SD browser/installer and settings as the only utility entries.
+    // The home screen contains firmware only. Installed apps launch directly;
+    // uninstalled .bin packages in /firmwares install when selected.
     std::vector<MenuOptions> menuItems;
-    for (const LauncherAppMetadata &app : launcherListInstalledApps()) {
+    std::vector<LauncherAppMetadata> installedApps = launcherListInstalledApps();
+    for (const LauncherAppMetadata &app : installedApps) {
         String appLabel = app.label;
         String appName = app.name.isEmpty() ? app.label : app.name;
-        String appIcon = app.name.isEmpty() ? app.label.substring(0, 5) : app.name.substring(0, 5);
+        String appIcon = appName.substring(0, 5);
         appIcon.toUpperCase();
         menuItems.push_back(
             {appIcon,
@@ -513,28 +512,41 @@ void loop() {
         );
     }
 
-    menuItems.push_back(
-        {"ADD",
-         sdcardMounted ? "Install firmware from SD card" : "Insert SD card to add firmware",
-         [=]() {
-             if (setupSdCard()) loopSD(false);
-             else displayError("Insert SD Card");
-         },
-         sdcardMounted}
-    );
-    menuItems.push_back(
-        {"SET", "Launcher settings and recovery", [=]() { settings_menu(); }}
-    );
-    opt = menuItems.size(); // number of options in the menu
-    update_sd = sdcardMounted;
+    if (setupSdCard()) {
+        File firmwareDir = SDM.open("/firmwares");
+        if (firmwareDir && firmwareDir.isDirectory()) {
+            while (true) {
+                bool isDir = false;
+                String path = firmwareDir.getNextFileName(&isDir);
+                if (path.isEmpty()) break;
+                if (isDir || !path.endsWith(".bin")) continue;
+
+                String existingLabel = launcherFindAppLabelForSource(path);
+                if (!existingLabel.isEmpty()) continue; // already represented by its installed tile
+
+                String firmwareName = launcherAppNameFromFile(path);
+                String firmwareIcon = firmwareName.substring(0, 5);
+                firmwareIcon.toUpperCase();
+                menuItems.push_back(
+                    {firmwareIcon,
+                     firmwareName,
+                     [path]() { updateFromSD(path); },
+                     true,
+                     false,
+                     0,
+                     0,
+                     0,
+                     0,
+                     ALCOLOR}
+                );
+            }
+            firmwareDir.close();
+        }
+    }
+
+    opt = static_cast<int>(menuItems.size());
     while (1) {
         if (redraw) {
-            if (update_sd != sdcardMounted) {
-                for (auto o : menuItems) {
-                    if (o.name == "ADD") o.active = sdcardMounted;
-                }
-                update_sd = sdcardMounted;
-            }
             if (!dev_mode && pass_by == 5) {
                 displayMsg("Dev mode Activated");
                 dev_mode = true;
