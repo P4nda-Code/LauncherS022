@@ -33,3 +33,11 @@ jobs:
 
       - name: Compile S022C firmware hub
         run: platformio run -e CYD-2432S022C
+
+      - name: Upload S022C firmware image
+        uses: actions/upload-artifact@v6
+        with:
+          name: Launcher-CYD-2432S022C
+          path: Launcher-CYD-2432S022C.bin
+          if-no-files-found: error
+          retention-days: 14
