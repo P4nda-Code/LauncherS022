@@ -1,0 +1,35 @@
+name: S022C Firmware Hub Build
+
+on:
+  push:
+    branches:
+      - feature/simple-firmware-hub
+    paths:
+      - "src/**"
+      - "boards/CYD-2432S028/**"
+      - "platformio.ini"
+      - ".github/workflows/s022c-firmware-hub.yml"
+  workflow_dispatch:
+
+jobs:
+  build-s022c:
+    name: Build CYD-2432S022C firmware hub
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install requests esptool platformio
+
+      - name: Compile S022C firmware hub
+        run: platformio run -e CYD-2432S022C
