@@ -489,7 +489,7 @@ void loop() {
     bool first_loop = true;
     getBrightness();
     launcherConsolePrintln("Type 'help' for Serial commands.");
-    if (!sdcardMounted) index = 1; // if SD card is not present, paint SD square grey and auto select OTA
+    // Start on the first installed firmware (or Add Firmware when none are installed).
 
     // Simple Firmware Hub: installed applications are direct-launch tiles.
     // Keep the existing SD browser/installer and settings as the only utility entries.
