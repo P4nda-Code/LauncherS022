@@ -1,0 +1,33 @@
+name: S022 Targeted Build
+
+on:
+  push:
+    branches:
+      - landscape-s022-feature-base
+    paths:
+      - "**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --retries 5 --timeout 120 requests esptool platformio
+      - name: Build only CYD-2432S022
+        run: platformio run -e CYD-2432S022
+      - name: Upload S022 firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: Launcher-CYD-2432S022-feature-base
+          path: .pio/build/CYD-2432S022/firmware.bin
+          if-no-files-found: error
+          retention-days: 7
