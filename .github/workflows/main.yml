@@ -87,6 +87,7 @@
             - { env: "CYD-2432W328R"              }
             - { env: "CYD-2432S024R"              }
             - { env: "CYD-2432S022C"              }
+            - { env: "CYD-2432S022"               }
             - { env: "CYD-2432S032C"              }
             - { env: "CYD-2432S032R"              }
             - { env: "CYD-3248S035R"              }
